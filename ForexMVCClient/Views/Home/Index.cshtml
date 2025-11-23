@@ -1,0 +1,57 @@
+﻿<h2>Live Forex Prices</h2>
+
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Symbol</th>
+            <th>Price</th>
+            <th>Bid</th>
+            <th>Ask</th>
+        </tr>
+    </thead>
+    <tbody id="priceBody">
+    </tbody>
+</table>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/microsoft-signalr/7.0.7/signalr.min.js"></script>
+
+<script>
+    const connection = new signalR.HubConnectionBuilder()
+        .withUrl("https://localhost:44386/pricehub", {
+            accessTokenFactory: () => localStorage.getItem("jwtToken")
+        })
+        .withAutomaticReconnect()
+        .build();
+
+    let prices = {}; // store all symbols
+
+    // IMPORTANT: This must match your API hub method name
+    connection.on("ReceivePrice", function (price) {
+
+        prices[price.symbol] = price;
+
+        const tbody = document.getElementById("priceBody");
+        let row = document.getElementById(price.symbol);
+
+        if (!row) {
+            // create new row
+            row = document.createElement("tr");
+            row.id = price.symbol;
+            row.innerHTML =
+                `<td>${price.symbol}</td>
+                 <td>${price.price ?? price.currentPrice}</td>
+                 <td>${price.bid ?? "-"}</td>
+                 <td>${price.ask ?? "-"}</td>`;
+            tbody.appendChild(row);
+        } else {
+            // update existing row
+            row.children[1].innerText = price.price ?? price.currentPrice;
+            row.children[2].innerText = price.bid ?? "-";
+            row.children[3].innerText = price.ask ?? "-";
+        }
+    });
+
+    connection.start()
+        .then(() => console.log("Connected to Forex Hub"))
+        .catch(err => console.error(err));
+</script>
